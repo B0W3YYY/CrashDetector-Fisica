@@ -1,0 +1,29 @@
+{
+  "name": "crashdetector",
+  "version": "1.0.0",
+  "description": "CrashDetector: reconstructor forense educativo de accidentes de tránsito (Física I)",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "vite",
+    "test": "node --test",
+    "simulate": "node scripts/headless.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.0",
+    "@fontsource-variable/source-serif-4": "^5.3.1",
+    "d3": "^7.9.0",
+    "pixi.js": "^8.22.0",
+    "svelte": "^5.57.3"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^5.1.1",
+    "vite": "^6.4.5"
+  }
+}

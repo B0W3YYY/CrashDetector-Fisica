@@ -1,0 +1,223 @@
+# CrashDetector
+
+**Reconstructor forense de accidentes de tránsito** — Proyecto de simulación, FUN-18 Física I, Universidad CENFOTEC (III C 2026).
+
+Grupo B: Kai Leiva Chavarría, Josué Morales Quirós, Paz Naranjo Bonilla, Branden
+
+Simulación educativa que reconstruye la rapidez de dos vehículos que chocan en una intersección. A partir de las masas,
+las marcas de frenado, las distancias de deslizamiento, los ángulos de salida y el coeficiente de fricción, el motor
+trabaja hacia atrás (trabajo de la fricción + conservación del momento lineal en 2D) para estimar la rapidez antes del
+impacto, y luego simula hacia adelante para verificar que se reproduce la evidencia.
+
+> Los resultados son estimaciones basadas en el modelo y no constituyen un dictamen pericial.
+
+- **Aplicación desplegada:** https://crash-detector.netlify.app
+- **Repositorio:** https://github.com/B0W3YYY/CrashDetector-Fisica
+
+## Requisitos
+
+- Node.js 18 o superior (probado con Node 22).
+- La **física** (`src/physics`, pruebas y script headless) no tiene dependencias: usa solo módulos nativos de Node.
+- La **interfaz** usa Vite + Svelte 5 + PixiJS 8 + D3 (se instalan con `npm install`; las tipografías van empaquetadas, no se carga nada desde CDN).
+
+## Comandos
+
+| Acción | Comando |
+|---|---|
+| Instalar dependencias | `npm install` |
+| Abrir la app en desarrollo | `npm run dev` → <http://localhost:5173> |
+| Compilar para producción | `npm run build` → carpeta `dist/` |
+| Probar la compilación | `npm run preview` |
+| Correr las pruebas | `npm test` |
+| Ejecución headless (CSV) | `npm run simulate` → crea `output/simulacion.csv` |
+
+## Qué hace la aplicación
+
+| Requisito de la consigna | Dónde está |
+|---|---|
+| Formulario de evidencia (masas, marcas, μ, ángulos, rango de μ) | `src/components/Formulario.svelte` |
+| Reconstrucción hacia atrás (fricción → momento 2D → v₀) | `src/physics/crash.js` |
+| Dictamen legible «A circulaba a 78 ± 4 km/h en una vía de 50 km/h» | `Dictamen.svelte`, `src/physics/informe.js` |
+| Razonamiento paso a paso, auditable | `Pasos.svelte` (8 pasos con fórmula → sustitución → resultado) |
+| Simulación hacia adelante que debe terminar en las posiciones de la evidencia | `Escena.svelte` (PixiJS) + `verificarReconstruccion` |
+| Banda de incertidumbre en función del rango de μ | `BandaIncertidumbre.svelte` (curva v(μ) continua) |
+| Clasificación del choque y fracción de energía disipada | `Energia.svelte` |
+| Diagrama vectorial de momento (antes/después, 2 componentes, escala 1:1) | `DiagramaMomento.svelte` |
+| Energía y rapidez vs tiempo | `GraficaTiempo.svelte` |
+| Caso de prueba precargado con respuesta conocida | `src/physics/casoPrueba.js` |
+
+### Evidencia vs declaración de los conductores
+
+Cada conductor declara con qué rapidez iba. El software corre **dos simulaciones sincronizadas** (mismo reloj, mismo
+instante de impacto): la **evidencia** (lo que reconstruye el pavimento) y la **declaración** (lo que dice el
+conductor, con las mismas marcas de frenado y el mismo μ). Del choque real se deduce la **normal de contacto** y el
+**factor de impulso** (restitución); esa misma ley se aplica a la versión del conductor. Se comparan en
+**lado a lado** o **superpuestas** (la declaración como fantasma), y se informa:
+
+- si la declaración cae dentro de la banda reconstruida (compatible / contradice);
+- si con esa rapidez el vehículo ni siquiera llega al punto de impacto;
+- a cuántos metros de la posición real terminaría cada vehículo (vectores Δ en la escena).
+
+Propiedad verificada por prueba: **si el conductor declara exactamente la rapidez reconstruida, la simulación declarada
+reproduce la evidencia con error < 1e-9 m.**
+
+### Caso de prueba con respuesta conocida
+
+`CASO_PRUEBA` se genera *hacia adelante* a partir de velocidades elegidas (A: 78 km/h, B: 52 km/h, μ real 0,72,
+restitución 0,2, normal de contacto a 15°). Las marcas y posiciones se redondean como las mediría un perito (0,1 m y 1°) y **solo eso** entra al
+software, que debe recuperar las velocidades: A 74–82 km/h y B 50–55 km/h (ambas contienen el valor real). Cada
+conductor declara 50 km/h: A es contradicho (con 50 km/h se habría detenido antes del impacto); B es compatible y su
+rango contiene el límite, por lo que el veredicto es «indeterminado».
+
+### Cuerpo rígido con giro (v5)
+
+El motor del Avance 2 (`crash.js`) trata cada vehículo como un punto. Eso no puede describir un choque descentrado, y
+hacía que los autos se dibujaran uno encima del otro. `src/physics/rigido.js` y `reconstruccion.js` lo reemplazan en la
+interfaz por un **cuerpo rígido plano**, y `crash.js` queda como primera estimación y como referencia de pruebas:
+
+- Cada vehículo es un rectángulo de 4,5 × 1,9 m con masa e inercia I = m(L² + a²)/12, que desliza con **fricción de
+  Coulomb en sus cuatro ruedas**. Sin giro se reduce exactamente al modelo de partícula (prueba incluida).
+- El **momento lineal se conserva** en el impacto aunque haya giro, así que las velocidades previas siguen saliendo de la
+  conservación del momento y del frenado previo, como pide la consigna. Lo que el giro cambia es la rapidez de salida:
+  un cuerpo que gira desliza más lejos, y por eso, para la misma distancia medida, la rapidez real es menor.
+- El impulso actúa en un punto de contacto: además de Δv = J/m produce un **impulso angular r × J** que hace girar al
+  vehículo. La evidencia no fija el punto del golpe; se buscan todos los golpes posibles (los cuerpos se separan,
+  0 ≤ e ≤ 1, rozamiento entre carrocerías ≤ 0,8) y se elige el que menos hace girar. Si hay un golpe central, no hay giro.
+- La velocidad de salida se **corrige iterativamente** hasta que el deslizamiento con giro termine exactamente donde se
+  midió, por lo que la verificación hacia adelante sigue siendo exacta (error de décimas de milímetro).
+- Los cuerpos se tocan en el impacto y **un recorrido SAT comprueba que nunca se solapan**, tampoco mientras giran.
+  Si el único golpe posible haría que se atravesaran después, se prueban otros golpes antes de rechazar los datos.
+- Se predice la **orientación final** de cada vehículo: es comprobable contra las fotos de la escena.
+
+Cuando los datos no admiten ningún choque posible, el programa lo dice arriba de todo, explica el motivo en números
+(por ejemplo, «los puntos de contacto seguirían acercándose a x m/s»), sugiere ángulos cercanos que sí lo permitirían,
+marca el dictamen como «No concluyente» y resalta en rojo cualquier solape en la animación.
+
+Validación: un choque **con giro generado hacia adelante** con el modelo rígido se reconstruye hacia atrás recuperando las
+velocidades originales con menos de 1 % de error (y el modelo de partícula no las recupera).
+
+La versión de los conductores se muestra como **hipótesis** («si fuera cierto lo que declaran…»): si con su rapidez no
+llegarían al lugar del choque, la versión es imposible porque el choque sí ocurrió.
+
+Límites: no se modela deformación geométrica ni vuelco; la restitución y el rozamiento entre carrocerías se deducen de la
+evidencia; el punto del golpe no está determinado y se elige el de menor giro (el programa muestra el rango de giros
+posibles); la inercia es la de un rectángulo homogéneo.
+
+### Visualización y diseño
+
+El diseño es un **croquis pericial**: una hoja de levantamiento sobre papel milimetrado, con tinta azul-negra y un único
+amarillo, reservado para los marcadores de evidencia. Tipografías: Archivo (rotulado técnico condensado) y Source Serif 4
+(texto del dictamen), ambas empaquetadas.
+
+- El plano usa una sola escala metros→píxeles en X e Y, retícula cada 5 m y barra de escala.
+- **Tiendas de evidencia numeradas** en lugar de etiquetas de texto: 1 punto de impacto, 2 y 3 posición final medida de A y B.
+  Las velocidades, masas y límites van en la cabecera del plano y los avisos en su pie, nunca encima del mapa.
+- Capas opcionales: trayectoria punteada, huellas de frenado (dibujadas al ocurrir), posiciones medidas, vectores de
+  velocidad y centro de masa. Por defecto solo se muestra lo esencial.
+- Impacto: destello, onda expansiva, chispas, vidrios, humo, temblor y zoom de cámara, con cámara lenta opcional. Todo es
+  función del tiempo, así que la línea de tiempo se puede arrastrar hacia atrás y adelante.
+
+## Ejecución headless
+
+`npm run simulate` corre el escenario fijo `ESCENARIO_EJEMPLO` sin interfaz con `dt = 0,01 s` e imprime en consola el
+intervalo de rapideces, el balance de energía y el momento total antes y después del impacto. El CSV tiene una fila por
+paso de tiempo con estas columnas (todas en SI):
+
+`t_s`, `xA_m`, `yA_m`, `vA_m_s`, `pxA_kg_m_s`, `pyA_kg_m_s`, `EkA_J`, las mismas para B, `px_total_kg_m_s`,
+`py_total_kg_m_s`, `Ek_total_J` y `fase` (`pre` / `post` impacto). Con él se puede auditar el modelo sin abrir la
+interfaz: el momento total no salta en el cambio de fase y la energía solo disminuye.
+
+## Pruebas
+
+`npm test` ejecuta `node --test`, que corre todos los archivos `tests/*.test.js`:
+
+- `tests/physics.test.js` — pruebas unitarias de cada función, entradas inválidas, rangos y determinismo.
+- `tests/validacion-analitica.test.js` — validación contra soluciones exactas conocidas:
+
+| # | Escenario | Fórmula cerrada | Tolerancia |
+|---|---|---|---|
+| 1 | Distancia de frenado | d = v² / (2μg) | 1e-9 relativa |
+| 2 | Tiempo de frenado | t = v / (μg) | un paso dt (resolución de muestreo) |
+| 3 | Choque perfectamente inelástico perpendicular | u = √((mA·vA)² + (mB·vB)²) / (mA + mB) | 1e-9 relativa |
+| 4 | Conservación del momento en el impacto | Σp antes = Σp después (X y Y) | 1e-9; en la simulación muestreada (mA+mB)·μ·g·dt |
+| 5 | Teorema trabajo–energía | Ek inicial = W fricción previa + pérdida en choque + W fricción posterior | 1e-9 relativa |
+| 6 | Sistema sin disipación durante 10 s | Ek(t) = Ek(0) | 1 % (criterio de la consigna) |
+| 7 | Escalamiento con μ | v ∝ √μ | 1e-9 relativa |
+| — | Casos límite | dPre = 0, vehículo detenido tras el choque, μ = 0,40 y 0,90 | 1e-9 relativa |
+
+**Justificación de las tolerancias:** las fórmulas cerradas y el motor hacen las mismas operaciones en distinto
+orden, por lo que solo difieren por redondeo de punto flotante (~1e-15); 1e-9 deja margen sin ocultar errores de
+modelo, que serían del orden de 1e-2. Los eventos que la simulación solo puede ubicar entre muestras se comparan con
+una tolerancia de un paso `dt` o del impulso de fricción de un paso.
+
+## Librería de física
+
+Toda la física vive en `src/physics/` (`crash.js` es el motor del Avance 2; `declaracion.js`, `informe.js` y
+`casoPrueba.js` lo extienden sin modificarlo). No usa `document`, `window`, `canvas` ni `requestAnimationFrame`: si
+se borran `src/components` y `src/lib`, la física y sus pruebas siguen funcionando. Las funciones son puras y deterministas (mismo estado y
+mismo `dt` ⇒ misma salida; no hay aleatoriedad). Todo está en unidades SI: kg, m, s, m/s, rad, J y kg·m/s. La
+interfaz convierte los ángulos de grados a radianes y los límites de km/h a m/s.
+
+**Convención de ejes:** origen en el punto de impacto; A circula en +X y B en +Y antes del choque; los ángulos de
+salida se miden desde +X en sentido antihorario.
+
+### API pública
+
+| Función | Recibe | Devuelve |
+|---|---|---|
+| `G` | — | gravedad estándar, 9,81 m/s² |
+| `validarNumero(nombre, valor, min, max)` | valor y límites (`min` = −∞ y `max` = +∞ por defecto) | el valor, o lanza `Error` si no es finito o está fuera de rango |
+| `calcularVelocidadPorFrenado(distancia, mu, g)` | distancia (m), μ (adim.), g (m/s²) | rapidez inicial para detenerse en esa distancia, √(2μgd) (m/s) |
+| `calcularVelocidadAntesDeFrenar(vFinal, distancia, mu, g)` | rapidez final (m/s), distancia (m), μ, g (m/s²) | rapidez al inicio de la frenada, √(vf² + 2μgd) (m/s) |
+| `calcularMomento2D(masa, velocidad, angulo)` | masa (kg), rapidez (m/s), ángulo (rad) | `{ px, py }` (kg·m/s) |
+| `calcularEnergiaCinetica(masa, velocidad)` | masa (kg), rapidez (m/s) | ½mv² (J) |
+| `reconstruirVelocidadesPreImpacto({ mA, mB, uA, uB, thetaA, thetaB })` | masas (kg), rapideces post-impacto (m/s), ángulos (rad) | `{ vA, vB }` en el impacto (m/s) |
+| `calcularEnergiaDisipada(energiaAntes, energiaDespues)` | energías (J) | `{ disipada (J), porcentaje (%) }` |
+| `clasificarColision(porcentajePerdido, mismoMovimientoFinal)` | % perdido, booleano | texto: `'Inconsistente (gana energía: revise los datos)'` si el % es negativo, `'Perfectamente inelástica (salen juntos)'` si salen juntos, `'Aproximadamente elástica'` si se pierde menos del 1 % o `'Inelástica'` |
+| `validarEscenario(escenario)` | escenario en SI | el escenario, o lanza `Error` con mensaje legible |
+| `reconstruirConMu(escenario, mu, g)` | escenario, μ, g (m/s²) | `mu` (adim.); `uA, uB, vA, vB, v0A, v0B` (m/s); `ekInicial, ekImpactoAntes, ekImpactoDespues, energiaDisipadaChoque, energiaFriccionPre, energiaFriccionPost` (J); `porcentajeDisipadoChoque` (%); `clasificacion` |
+| `propagarIncertidumbre(escenario, g)` | escenario, g | `{ min, nominal, max }`: reconstrucciones con μmin, (μmin+μmax)/2 y μmax |
+| `compararConLimite(vMin, vMax, limite)` | rapideces y límite (m/s) | `'excede'`, `'no excede'` o `'indeterminado'` |
+| `simularHaciaAdelante(escenario, reconstruccion, dt, g, tPrevio)` | escenario, resultado de `reconstruirConMu`, dt (s, por defecto 0,01), g, tPrevio (s de marcha libre, por defecto 0,5) | `{ tImpacto (s), muestras }`; cada muestra: `t` (s), `xA, yA, xB, yB` (m), `vA, vB` (m/s), `pxA, pyA, pxB, pyB` (kg·m/s), `ekA, ekB` (J) |
+| `verificarReconstruccion(escenario, simulacion, tolerancia)` | escenario, simulación, tolerancia (m, por defecto 1e-6) | `{ ok, errorFinalA, errorFinalB }` (m) |
+| `ESCENARIO_EJEMPLO` | — | escenario de ejemplo en SI |
+
+En todas las funciones que reciben `g`, su valor por defecto es `G` (9,81 m/s²).
+
+**Escenario:** `mA`, `mB` (kg, 800–3500); `dPreA`, `dPreB`, `dPostA`, `dPostB` (m, 0–50); `thetaA`, `thetaB`
+(rad, 0–2π); `muMin ≤ muMax` (0,40–0,90); `vLimA`, `vLimB` (m/s, equivalentes a 30–120 km/h).
+
+## Interfaz
+
+- Formulario con los 12 parámetros declarados en el Avance 1 y vista previa de la trayectoria al editar.
+- Botón **Iniciar simulación**: animación de la intersección en Canvas (vista superior, a escala).
+- Gráficas en tiempo real con ejes y unidades: rapidez vs tiempo, energía cinética vs tiempo y cantidad de
+  movimiento del sistema vs tiempo (con la línea del instante de impacto).
+- Gráfica de banda de incertidumbre (μmin–μmax) contra el límite legal de cada vía.
+- Tabla de resultados con intervalos, comparación con el límite, energía disipada y clasificación de la colisión.
+
+## Archivos
+
+```
+src/physics/crash.js              motor de física (Avance 2, sin cambios)
+src/physics/rigido.js             cuerpo rígido con giro: deslizamiento, impacto, golpe posible y reconstrucción inversa
+src/physics/reconstruccion.js     orquesta rigido.js: banda de μ, simulación de evidencia y declaración, diagnóstico
+src/physics/geometria.js          rectángulos, SAT y contacto sin traspaso
+src/physics/declaracion.js        colisión deducida de la evidencia + simulación de la versión del conductor (modelo de partícula)
+src/physics/informe.js            dictamen, pasos auditables y controles de calidad
+src/physics/casoPrueba.js         caso con respuesta conocida (generado hacia adelante)
+src/lib/                          análisis (formulario → reconstrucción) y estado reactivo
+src/components/                   Svelte: formulario, escena PixiJS, gráficas D3, informe
+tests/                            pruebas unitarias, de validación analítica y de la declaración
+scripts/headless.js               ejecución sin interfaz → CSV
+netlify.toml, .github/workflows   despliegue (npm run build → dist/)
+```
+
+## Estado
+
+**Implementado:** todo lo de la consigna: formulario, reconstrucción hacia atrás, verificación hacia adelante,
+banda de incertidumbre en función de μ, clasificación y energía disipada, diagrama vectorial de momento, cuatro
+gráficas requeridas, dictamen con ± y paso a paso, y caso de prueba con respuesta conocida; 53 pruebas automáticas.
+
+**Pendiente / ideas:** exportar el informe a PDF (hoy: «Imprimir informe»); incertidumbre en masas, distancias y ángulos
+(hoy solo en μ); rotación y deformación geométrica de los vehículos.
