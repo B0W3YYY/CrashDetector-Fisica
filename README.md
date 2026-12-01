@@ -44,7 +44,23 @@ impacto, y luego simula hacia adelante para verificar que se reproduce la eviden
 | Clasificación del choque y fracción de energía disipada | `Energia.svelte` |
 | Diagrama vectorial de momento (antes/después, 2 componentes, escala 1:1) | `DiagramaMomento.svelte` |
 | Energía y rapidez vs tiempo | `GraficaTiempo.svelte` |
-| Caso de prueba precargado con respuesta conocida | `src/physics/casoPrueba.js` |
+| Pestaña **Ejemplo de prueba**: caso precargado con respuesta conocida | `src/physics/casoPrueba.js`, `src/lib/estado.svelte.js` |
+| Pestaña **Su propio caso**: el usuario ingresa su evidencia y obtiene el informe completo | `Formulario.svelte`, `src/lib/estado.svelte.js` |
+
+### Pestañas del formulario
+
+El formulario tiene dos pestañas. En las dos el informe muestra las mismas secciones: dictamen pericial, contraste con
+las declaraciones (quién tiene razón), reconstrucción hacia adelante, gráficas de la reconstrucción, conservación del
+momento en el impacto, tipo de colisión y energía disipada, razonamiento paso a paso y confiabilidad de las conclusiones.
+
+| Pestaña | Qué carga | Para qué sirve |
+|---|---|---|
+| **Ejemplo de prueba** (velocidades reales conocidas) | `CASO_PRUEBA`: evidencia generada hacia adelante a partir de velocidades elegidas | Comprobar que el programa acierta: un cuadro compara la velocidad real con la banda reconstruida. Si se cambia un dato, el título dice «(modificado)», el cuadro se oculta y aparece «Restablecer el caso». |
+| **Su propio caso** | Un formulario en blanco | Reconstruir un caso propio. La reconstrucción aparece cuando todos los datos son válidos; mientras tanto, el formulario indica qué dato falta. Las declaraciones son opcionales: si se llenan, el informe dice quién tiene razón. |
+
+En **Su propio caso**, el botón «Partir de datos de ejemplo» carga `ESCENARIO_EJEMPLO` (el escenario del Avance 2,
+con declaraciones de 40 y 30 km/h) para editarlo, y «Borrar todo» deja el formulario en blanco. Los datos se conservan
+al cambiar de pestaña y volver.
 
 ### Evidencia vs declaración de los conductores
 
@@ -61,7 +77,7 @@ conductor, con las mismas marcas de frenado y el mismo μ). Del choque real se d
 Propiedad verificada por prueba: **si el conductor declara exactamente la rapidez reconstruida, la simulación declarada
 reproduce la evidencia con error < 1e-9 m.**
 
-### Caso de prueba con respuesta conocida
+### Caso de prueba con respuesta conocida (pestaña «Ejemplo de prueba»)
 
 `CASO_PRUEBA` se genera *hacia adelante* a partir de velocidades elegidas (A: 78 km/h, B: 52 km/h, μ real 0,72,
 restitución 0,2, normal de contacto a 15°). Las marcas y posiciones se redondean como las mediría un perito (0,1 m y 1°) y **solo eso** entra al
@@ -194,12 +210,21 @@ En todas las funciones que reciben `g`, su valor por defecto es `G` (9,81 m/s²)
 
 ## Interfaz
 
-- Formulario con los 12 parámetros declarados en el Avance 1 y vista previa de la trayectoria al editar.
-- Botón **Iniciar simulación**: animación de la intersección en Canvas (vista superior, a escala).
-- Gráficas en tiempo real con ejes y unidades: rapidez vs tiempo, energía cinética vs tiempo y cantidad de
-  movimiento del sistema vs tiempo (con la línea del instante de impacto).
-- Gráfica de banda de incertidumbre (μmin–μmax) contra el límite legal de cada vía.
-- Tabla de resultados con intervalos, comparación con el límite, energía disipada y clasificación de la colisión.
+- **Formulario lateral** con dos pestañas (ver «Pestañas del formulario»): los 12 parámetros de la evidencia del
+  Avance 1, cada uno con campo numérico y deslizador, más la rapidez declarada por cada conductor (opcional). Los
+  errores se marcan en el campo con un mensaje en lenguaje de perito.
+- **Diagnóstico** arriba del informe: dice si los datos describen un choque posible, si fue central o con giro, y
+  sugiere ángulos cercanos cuando los datos son imposibles.
+- **Dictamen pericial** con la banda de rapidez de cada vehículo y la comparación con el límite, más el contraste con
+  las declaraciones de los conductores.
+- **Reconstrucción hacia adelante**: escena PixiJS a escala con reproducir/pausar, línea de tiempo arrastrable,
+  velocidad 0,25×–2×, cámara lenta en el impacto, capas que se pueden mostrar u ocultar y vista lado a lado o
+  superpuesta (evidencia vs declaración). Incluye la verificación: distancia entre la posición final simulada y la medida.
+- **Gráficas de la reconstrucción** con ejes y unidades: rapidez, energía cinética y cantidad de movimiento vs tiempo
+  (con la línea del instante de impacto), y banda de incertidumbre v(μ) contra el límite de cada vía.
+- **Conservación del momento en el impacto** (diagrama vectorial), **tipo de colisión y energía disipada**,
+  **razonamiento paso a paso** y **qué tan confiables son las conclusiones** (lista de controles físicos).
+- Botón **Imprimir informe** (usa la impresión del navegador; permite guardar como PDF).
 
 ## Archivos
 
@@ -211,7 +236,7 @@ src/physics/geometria.js          rectángulos, SAT y contacto sin traspaso
 src/physics/declaracion.js        colisión deducida de la evidencia + simulación de la versión del conductor (modelo de partícula)
 src/physics/informe.js            dictamen, pasos auditables y controles de calidad
 src/physics/casoPrueba.js         caso con respuesta conocida (generado hacia adelante)
-src/lib/                          análisis (formulario → reconstrucción) y estado reactivo
+src/lib/                          análisis (formulario → reconstrucción) y estado reactivo (pestañas del formulario)
 src/components/                   Svelte: formulario, escena PixiJS, gráficas D3, informe
 tests/                            pruebas unitarias, de validación analítica y de la declaración
 scripts/headless.js               ejecución sin interfaz → CSV
@@ -222,7 +247,8 @@ netlify.toml, .github/workflows   despliegue (npm run build → dist/)
 
 **Implementado:** todo lo de la consigna: formulario, reconstrucción hacia atrás, verificación hacia adelante,
 banda de incertidumbre en función de μ, clasificación y energía disipada, diagrama vectorial de momento, cuatro
-gráficas requeridas, dictamen con ± y paso a paso, y caso de prueba con respuesta conocida; 53 pruebas automáticas.
+gráficas requeridas, dictamen con ± y paso a paso, caso de prueba con respuesta conocida y pestaña «Su propio caso» para reconstruir casos del usuario; 54 pruebas automáticas.
 
 **Pendiente / ideas:** exportar el informe a PDF (hoy: «Imprimir informe»); incertidumbre en masas, distancias y ángulos
-(hoy solo en μ); rotación y deformación geométrica de los vehículos.
+(hoy solo en μ); más escenarios precargados (choque perfectamente inelástico, vehículo detenido); deformación
+geométrica y vuelco de los vehículos.
