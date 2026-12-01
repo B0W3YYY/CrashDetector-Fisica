@@ -109,13 +109,18 @@ El diseño es un **croquis pericial**: una hoja de levantamiento sobre papel mil
 amarillo, reservado para los marcadores de evidencia. Tipografías: Archivo (rotulado técnico condensado) y Source Serif 4
 (texto del dictamen), ambas empaquetadas.
 
-- El plano usa una sola escala metros→píxeles en X e Y, retícula cada 5 m y barra de escala.
+- **Escala fija y 1:1.** El plano usa una sola escala metros→píxeles en X e Y y **ejes numerados en metros** con el mismo
+  paso en ambos. La vista no se reajusta a cada caso: se elige el menor de tres niveles fijos (semilado de 20, 40 u 80 m,
+  con retícula y barra de escala de 5, 10 o 20 m), así que un frenado de 30 m se ve más largo que uno de 8 m.
 - **Tiendas de evidencia numeradas** en lugar de etiquetas de texto: 1 punto de impacto, 2 y 3 posición final medida de A y B.
-  Las velocidades, masas y límites van en la cabecera del plano y los avisos en su pie, nunca encima del mapa.
-- Capas opcionales: trayectoria punteada, huellas de frenado (dibujadas al ocurrir), posiciones medidas, vectores de
-  velocidad y centro de masa. Por defecto solo se muestra lo esencial.
-- Impacto: destello, onda expansiva, chispas, vidrios, humo, temblor y zoom de cámara, con cámara lenta opcional. Todo es
-  función del tiempo, así que la línea de tiempo se puede arrastrar hacia atrás y adelante.
+  Las velocidades y límites van en la cabecera del plano y los avisos en su pie.
+- Capas (se activan en los controles): trayectoria punteada, huellas de frenado (dibujadas al ocurrir), **distancias**
+  (longitud de cada huella en metros), posiciones medidas, vectores de velocidad y **centro de masa** (el de cada vehículo
+  con su masa en kg, y el del sistema). Por defecto se ven trayectoria, huellas, distancias, posiciones y centros de masa.
+- Impacto: destello, onda expansiva, chispas, vidrios, humo y temblor, con cámara lenta opcional. El **zoom de cámara**
+  tras el impacto es opcional («Seguir con la cámara») y viene apagado, porque cambia la escala aparente; con él
+  encendido se ocultan los ejes numerados. Todo es función del tiempo, así que la línea de tiempo se puede arrastrar
+  hacia atrás y adelante.
 
 ## Ejecución headless
 

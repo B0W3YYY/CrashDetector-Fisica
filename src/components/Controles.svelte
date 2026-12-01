@@ -6,8 +6,8 @@
   const progreso = $derived(((r.t - r.tIni) / Math.max(r.tMax - r.tIni, 1e-6)) * 100);
   const fase = $derived(r.t < r.tImpacto - 1e-6 ? 'Antes del impacto' : r.t >= r.tMax - 1e-6 ? 'En reposo' : 'Después del impacto');
   const toggles = [
-    ['trayectoria', 'Trayectoria'], ['huellas', 'Huellas'], ['contornos', 'Posiciones medidas'],
-    ['vectores', 'Velocidades'], ['centroMasa', 'Centro de masa'],
+    ['trayectoria', 'Trayectoria'], ['huellas', 'Huellas'], ['distancias', 'Distancias'], ['contornos', 'Posiciones medidas'],
+    ['vectores', 'Velocidades'], ['centroMasa', 'Centro de masa'], ['seguirCamara', 'Seguir con la cámara'],
   ];
 </script>
 

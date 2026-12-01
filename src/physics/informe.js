@@ -1,4 +1,4 @@
-// CrashDetector — contenido del informe pericial (texto y números, sin DOM).
+// CrashDetector — contenido del informe pericial (solo texto y números).
 // Convierte la reconstrucción en un dictamen legible y en un razonamiento paso a paso
 // que cualquiera puede auditar con una calculadora.
 import { G, compararConLimite, verificarReconstruccion } from './crash.js';

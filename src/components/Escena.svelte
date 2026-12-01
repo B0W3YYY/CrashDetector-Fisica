@@ -55,13 +55,23 @@
   const w2s = (x, y) => [geo.cx + x * geo.ppm, geo.cy - y * geo.ppm];
   const suave = (x) => { const c = Math.min(Math.max(x, 0), 1); return c * c * (3 - 2 * c); };
   const envuelve = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  // paso de la retícula y de los ejes según el nivel de la vista (igual en X y en Y)
+  const pasoEje = (ext) => (ext <= 20 ? 5 : ext <= 40 ? 10 : 20);
   const pseudo = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
 
   function cargarImagen(url) {
     return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
   }
-  function texto(contenido, tam = 12, color = TINTA, peso = '700') {
-    return new Text({ text: contenido, style: { fontFamily: FUENTE, fontSize: tam, fontWeight: peso, fill: color } });
+  function texto(contenido, tam = 12, color = TINTA, peso = '700', halo = false) {
+    const style = { fontFamily: FUENTE, fontSize: tam, fontWeight: peso, fill: color };
+    if (halo) style.stroke = { color: 0xffffff, width: 4, join: 'round' }; // se lee sobre la calle
+    return new Text({ text: contenido, style });
+  }
+  // Símbolo convencional del centro de masa: círculo con dos cuadrantes opuestos rellenos.
+  function simboloCM(g, x, y, r) {
+    g.circle(x, y, r).fill({ color: 0xffffff }).stroke({ width: 1.6, color: TINTA });
+    g.moveTo(x, y).arc(x, y, r, 0, Math.PI / 2).lineTo(x, y).fill({ color: TINTA });
+    g.moveTo(x, y).arc(x, y, r, Math.PI, Math.PI * 1.5).lineTo(x, y).fill({ color: TINTA });
   }
   // Tienda de evidencia numerada: la convención real de las escenas de accidente.
   function tienda(g, x, y, k) {
@@ -137,15 +147,17 @@
     }
     g.fill({ color: 0xffffff, alpha: 0.8 });
 
-    // retícula métrica cada 5 m: da la escala sin necesidad de texto
-    for (let v = -Math.floor(extension / 5) * 5; v <= extension; v += 5) {
+    // retícula métrica: el mismo paso en X y en Y, alineado con los números de los ejes
+    const paso = pasoEje(extension);
+    const vis = Math.ceil(Math.max(W, H) / 2 / ppm / paso) * paso;
+    for (let v = -vis; v <= vis; v += paso) {
       g.moveTo(cx + m(v), 0).lineTo(cx + m(v), H).moveTo(0, cy - m(v)).lineTo(W, cy - m(v));
     }
-    g.stroke({ width: 1, color: TINTA, alpha: 0.07 });
+    g.stroke({ width: 1, color: TINTA, alpha: 0.12 });
 
-    // barra de escala
-    const largoBarra = extension >= 30 ? 10 : 5;
-    const bx = 14, by = H - 16;
+    // barra de escala (arriba a la derecha, lejos de los ejes)
+    const largoBarra = paso;
+    const bx = W - 14 - m(largoBarra), by = 30;
     g.moveTo(bx, by).lineTo(bx + m(largoBarra), by).moveTo(bx, by - 5).lineTo(bx, by + 5).moveTo(bx + m(largoBarra), by - 5).lineTo(bx + m(largoBarra), by + 5);
     g.stroke({ width: 2, color: TINTA, alpha: 0.9 });
     fijarTexto(L.tEscala, 'escala', `${largoBarra} m`);
@@ -156,6 +168,81 @@
     g.moveTo(ix - 7, iy).lineTo(ix + 7, iy).moveTo(ix, iy - 7).lineTo(ix, iy + 7).stroke({ width: 1.6, color: TINTA });
     g.moveTo(ix, iy - 8).lineTo(ix, iy - 30).stroke({ width: 1.2, color: TINTA, alpha: 0.55 });
     tienda(g, ix, iy - 42, 1);
+  }
+
+  // Ejes numerados en metros, fuera de la cámara: el mismo paso en X y en Y deja ver que la escala es 1:1.
+  const BANDA_X = 20, BANDA_Y = 36;
+  function pintarEjes() {
+    const g = L.ejes; g.clear();
+    const { W, H, ppm } = geo;
+    const paso = pasoEje(extension);
+    const vmax = Math.ceil(Math.max(W, H) / 2 / ppm / paso) * paso;
+    g.rect(0, H - BANDA_X, W, BANDA_X).fill({ color: 0xffffff, alpha: 0.86 });
+    g.rect(0, 0, BANDA_Y, H - BANDA_X).fill({ color: 0xffffff, alpha: 0.86 });
+    g.moveTo(BANDA_Y, 0).lineTo(BANDA_Y, H - BANDA_X).lineTo(W, H - BANDA_X);
+    let ix = 0, iy = 0;
+    for (let v = -vmax; v <= vmax; v += paso) {
+      const [sx, sy] = w2s(v, v);
+      const rotulo = v < 0 ? `−${Math.abs(v)}` : String(v);
+      if (sx > BANDA_Y + 8 && sx < W - 12 && ix < L.ejeX.length) {
+        g.moveTo(sx, H - BANDA_X).lineTo(sx, H - BANDA_X + 5);
+        const t = L.ejeX[ix++]; fijarTexto(t, `ex${ix}`, rotulo); t.visible = true;
+        t.position.set(sx - t.width / 2, H - BANDA_X + 5);
+      }
+      if (sy > 10 && sy < H - BANDA_X - 10 && iy < L.ejeY.length) {
+        g.moveTo(BANDA_Y, sy).lineTo(BANDA_Y - 5, sy);
+        const t = L.ejeY[iy++]; fijarTexto(t, `ey${iy}`, rotulo); t.visible = true;
+        t.position.set(BANDA_Y - 7 - t.width, sy - t.height / 2);
+      }
+    }
+    for (let k = ix; k < L.ejeX.length; k++) L.ejeX[k].visible = false;
+    for (let k = iy; k < L.ejeY.length; k++) L.ejeY[k].visible = false;
+    g.stroke({ width: 1, color: TINTA, alpha: 0.8 });
+    // rótulo de unidades en la esquina común de ambos ejes
+    L.tUnidad.position.set(BANDA_Y / 2 - L.tUnidad.width / 2, H - BANDA_X + 4);
+  }
+
+  // Longitud de cada frenado (del inicio al fin de la huella), para leer la distancia y no solo verla.
+  let tramosDist = [];
+  function pintarDistancias() {
+    tramosDist = [];
+    const ms = sim.muestras;
+    for (const id of ['A', 'B']) {
+      let actual = null;
+      for (let i = 1; i < ms.length; i++) {
+        const m = ms[i];
+        if (!m[`f${id}`]) { actual = null; continue; }
+        const fase = m.t < sim.tImpacto ? 'pre' : 'post';
+        if (!actual || actual.fase !== fase) {
+          const p = ms[i - 1];
+          actual = { id, fase, x0: p[`x${id}`], y0: p[`y${id}`], pts: [] };
+          tramosDist.push(actual);
+        }
+        actual.pts.push([m[`x${id}`], m[`y${id}`]]);
+        actual.tFin = m.t;
+      }
+    }
+    tramosDist = tramosDist
+      .map((tr) => {
+        const [x1, y1] = tr.pts[tr.pts.length - 1];
+        return { ...tr, x1, y1, largo: Math.hypot(x1 - tr.x0, y1 - tr.y0) };
+      })
+      .filter((tr) => tr.largo > 0.5)
+      .slice(0, L.tDist.length);
+    L.tDist.forEach((t, k) => {
+      const tr = tramosDist[k];
+      t.visible = false;
+      if (!tr) return;
+      fijarTexto(t, `d${k}`, `${num(tr.largo, 1)} m`);
+      t.style.fill = COLOR[tr.id];
+      // en el punto medio de la huella, desplazado hacia un lado para no tapar la marca
+      const [mx, my] = tr.pts[Math.floor(tr.pts.length / 2)];
+      const [sx, sy] = w2s(mx, my);
+      const d = Math.hypot(tr.x1 - tr.x0, tr.y1 - tr.y0) || 1;
+      const nx = -(tr.y1 - tr.y0) / d, ny = -(tr.x1 - tr.x0) / d; // normal en pantalla (y hacia abajo)
+      const sep = geo.ppm * 1.6 + 8;
+      t.position.set(sx + nx * sep - t.width / 2, sy + ny * sep - t.height / 2);
+    });
   }
 
   function pintarMarcasReferencia() {
@@ -234,6 +321,8 @@
     pintarMarcasReferencia();
     pintarTrayectorias();
     pintarObjetivos();
+    pintarEjes();
+    pintarDistancias();
     L.marcas.clear();
     marcasHasta = 0;
     tamanoSprites();
@@ -254,17 +343,21 @@
 
   function camara(t) {
     const tauL = t - sim.tImpacto;
-    const zIn = Math.min(Math.max(extension / (alcance * 0.75 + 7), 1), 2.2);
-    const k = suave((t - (sim.tImpacto - 1.0)) / 0.9);
-    let z = 1 + (zIn - 1) * k;
-    // la cámara se desplaza hacia donde terminan los vehículos, sin perder de vista el punto de contacto
-    const fx = (finales.A.x + finales.B.x) / 2, fy = (finales.A.y + finales.B.y) / 2;
-    const [px, py] = w2s(impacto.x + (fx - impacto.x) * 0.5 * k, impacto.y + (fy - impacto.y) * 0.5 * k);
+    let z = 1, px = geo.cx, py = geo.cy;
+    if (capas.seguirCamara) {
+      // Opcional: acerca la cámara tras el impacto. Apagado por defecto porque cambia la escala aparente.
+      const zIn = Math.min(Math.max(extension / (alcance * 0.75 + 7), 1), 2.2);
+      const k = suave((t - (sim.tImpacto - 1.0)) / 0.9);
+      z = 1 + (zIn - 1) * k;
+      // la cámara se desplaza hacia donde terminan los vehículos, sin perder de vista el punto de contacto
+      const fx = (finales.A.x + finales.B.x) / 2, fy = (finales.A.y + finales.B.y) / 2;
+      [px, py] = w2s(impacto.x + (fx - impacto.x) * 0.5 * k, impacto.y + (fy - impacto.y) * 0.5 * k);
+    }
     let sx = 0, sy = 0;
     if (hayChoque && tauL >= 0 && tauL < 0.9) {
       const a = 6 * Math.exp(-tauL * 7);
       sx = Math.sin(tauL * 95) * a; sy = Math.cos(tauL * 80) * a * 0.8;
-      z *= 1 + 0.035 * Math.exp(-tauL * 5);
+      if (capas.seguirCamara) z *= 1 + 0.035 * Math.exp(-tauL * 5);
     }
     L.mundo.pivot.set(px, py);
     L.mundo.position.set(geo.cx + sx, geo.cy + sy);
@@ -357,17 +450,33 @@
       } else if (gs) gs.visible = false;
     }
 
-    // centro de masa del sistema
+    // centro de masa de cada vehículo (con su masa) y del sistema: dónde está la masa en el choque
     const M = masas.A + masas.B;
     const cmx = (masas.A * pos.A[0] + masas.B * pos.B[0]) / M;
     const cmy = (masas.A * pos.A[1] + masas.B * pos.B[1]) / M;
     const [cx, cy] = w2s(cmx, cmy);
     const gcm = L.cm; gcm.clear();
     gcm.visible = capas.centroMasa;
-    if (capas.centroMasa) {
-      gcm.circle(cx, cy, 7).fill({ color: 0xffffff, alpha: 0.9 }).stroke({ width: 2, color: TINTA });
-      gcm.moveTo(cx - 7, cy).lineTo(cx + 7, cy).moveTo(cx, cy - 7).lineTo(cx, cy + 7).stroke({ width: 1.4, color: TINTA });
+    for (const id of ['A', 'B']) {
+      const t = L.tMasa[id];
+      // la masa se rotula hasta poco después del impacto; luego estorbaría a las posiciones medidas
+      t.visible = capas.centroMasa && tauL < 0.8;
+      if (!capas.centroMasa) continue;
+      const [sx, sy] = w2s(pos[id][0], pos[id][1]);
+      simboloCM(gcm, sx, sy, 5);
+      fijarTexto(t, `m${id}`, `${num(masas[id], 0)} kg`);
+      t.position.set(sx - t.width / 2, sy - geo.ppm * 1.6 - t.height - 4);
     }
+    if (capas.centroMasa) {
+      // CM del sistema: cruz dentro de un círculo, más grande que el de cada vehículo
+      gcm.circle(cx, cy, 8).fill({ color: 0xffffff, alpha: 0.9 }).stroke({ width: 2, color: TINTA });
+      gcm.moveTo(cx - 8, cy).lineTo(cx + 8, cy).moveTo(cx, cy - 8).lineTo(cx, cy + 8).stroke({ width: 1.4, color: TINTA });
+    }
+
+    // distancias de frenado: aparecen cuando termina de dibujarse cada huella
+    L.tDist.forEach((tx, k) => { const tr = tramosDist[k]; tx.visible = !!tr && capas.distancias && t >= tr.tFin - 1e-9; });
+    // los ejes están fuera de la cámara: solo son válidos si la cámara no hace zoom
+    L.capaEjes.visible = !capas.seguirCamara;
 
     L.tray.visible = capas.trayectoria;
     L.marcas.visible = capas.huellas; L.marcasRef.visible = capas.huellas;
@@ -446,7 +555,17 @@
 
       L.tEscala = texto('', 11);
       for (const k of [1, 2, 3]) L[`tN${k}`] = texto(String(k), 11, TINTA, '800');
-      capaTextos.addChild(L.tEscala, L.tN1, L.tN2, L.tN3);
+      L.tMasa = { A: texto('', 11, COLOR.A, '800', true), B: texto('', 11, COLOR.B, '800', true) };
+      L.tDist = Array.from({ length: 6 }, () => texto('', 12, TINTA, '800', true));
+      capaTextos.addChild(L.tEscala, L.tN1, L.tN2, L.tN3, L.tMasa.A, L.tMasa.B, ...L.tDist);
+
+      // ejes numerados: van en el escenario, no en el mundo, para que la cámara no los mueva
+      L.ejes = new Graphics();
+      L.ejeX = Array.from({ length: 16 }, () => texto('', 10, TINTA, '600'));
+      L.ejeY = Array.from({ length: 16 }, () => texto('', 10, TINTA, '600'));
+      L.tUnidad = texto('m', 10, TINTA, '800');
+      L.capaEjes = new Container();
+      L.capaEjes.addChild(L.ejes, ...L.ejeX, ...L.ejeY, L.tUnidad);
 
       // Grupos de render separados: la geometría estática (calle, trayectoria punteada, contornos) se sube a la
       // GPU una sola vez. Sin esto, PixiJS v8 re-sube TODO el lote en cada cuadro porque algo cambió.
@@ -457,7 +576,7 @@
       g2.addChild(L.tray, L.obj);
       gDin.addChild(capaCoches, L.alerta, L.flechas, L.fx, L.cm, L.err, capaTextos);
       mundo.addChild(g1, gMarcas, g2, gDin);
-      app.stage.addChild(mundo);
+      app.stage.addChild(mundo, L.capaEjes);
 
       obs = new ResizeObserver(() => {
         if (!app || !host) return;

@@ -94,6 +94,10 @@ h1, h2, h3, h4, figcaption, legend, .t, .clase { word-spacing: .16em; }
 .rojo { display: inline-block; width: 22px; height: 12px; background: rgba(179,38,30,.4); border: 2px solid var(--bad); }
 .trazo { display: inline-block; width: 26px; height: 0; border-top: 3px dotted var(--tinta); }
 .trazo.h { border-top: 5px solid var(--tinta); }
+/* símbolo del centro de masa: dos cuadrantes opuestos rellenos */
+.cm { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1.6px solid var(--tinta);
+  background: conic-gradient(var(--tinta) 0 25%, #fff 0 50%, var(--tinta) 0 75%, #fff 0); }
+.escala-nota { margin-top: 6px; font-size: 13.5px; }
 
 .rejilla-graf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .rejilla-graf > :last-child { grid-column: 1 / -1; }

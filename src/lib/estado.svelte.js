@@ -74,7 +74,9 @@ class Capas {
   trayectoria = $state(true);
   huellas = $state(true);
   contornos = $state(true);
-  centroMasa = $state(false);
+  centroMasa = $state(true);   // centro de masa de cada vehículo (con su masa) y del sistema
+  distancias = $state(true);   // longitud de cada frenado, en metros, junto a la huella
   vectores = $state(false);
+  seguirCamara = $state(false); // zoom automático tras el impacto; apagado para no alterar la escala
 }
 export const capas = new Capas();

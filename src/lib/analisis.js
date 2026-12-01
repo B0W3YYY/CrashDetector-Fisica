@@ -7,6 +7,9 @@ import { reconstruirTodo } from '../physics/reconstruccion.js';
 
 const DEG = Math.PI / 180;
 
+/** Semilados posibles de la vista del plano (m). Se usa el menor que contiene todo el recorrido. */
+export const NIVELES_VISTA = [20, 40, 80];
+
 export const ETIQUETAS = {
   mA: 'Masa A', mB: 'Masa B',
   dPreA: 'Frenado previo A', dPreB: 'Frenado previo B',
@@ -161,7 +164,9 @@ export function analizar(f) {
       const u = s.muestras[s.muestras.length - 1];
       alcance = Math.max(alcance, Math.hypot(u.xA - P.x, u.yA - P.y), Math.hypot(u.xB - P.x, u.yB - P.y));
     }
-    const extension = Math.max(14, Math.ceil(ext / 2.5) * 2.5);
+    // Escala por niveles fijos (semilado de la vista en metros): el plano ya no se estira para que
+    // cada caso llene la pantalla, así un frenado largo se ve más largo que uno corto.
+    const extension = NIVELES_VISTA.find((n) => n >= ext + 3) ?? Math.ceil((ext + 3) / 80) * 80;
     const tMax = Math.max(sim.muestras[sim.muestras.length - 1].t, simDecl ? simDecl.muestras[simDecl.muestras.length - 1].t : 0);
     return {
       estado: 'ok', e, decl, inc, rec, verif: rec.verif, cmp, diag, finales: sim.finales, extension, alcance, tIni, tMax,

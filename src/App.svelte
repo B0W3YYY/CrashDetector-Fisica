@@ -177,8 +177,10 @@
           <li><span class="tienda">2</span>Posición final medida de A</li>
           <li><span class="tienda">3</span>Posición final medida de B</li>
           <li><span class="trazo"></span>Trayectoria prevista</li>
-          <li><span class="trazo h"></span>Huella de frenado</li>
+          <li><span class="trazo h"></span>Huella de frenado (con su longitud en metros)</li>
+          <li><span class="cm" aria-hidden="true"></span>Centro de masa de cada vehículo; ⊕ el del sistema</li>
         </ul>
+        <p class="lead escala-nota">El plano tiene la misma escala en X y en Y (ejes en metros) y no se reajusta a cada caso: un frenado más largo se ve más largo.</p>
       </section>
 
       <section class="lamina">
