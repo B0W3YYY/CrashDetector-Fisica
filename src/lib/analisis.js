@@ -134,10 +134,15 @@ function diagnosticar(e, rec) {
 }
 
 /**
- * Reconstrucción completa para un formulario. Nunca lanza: devuelve estado 'ok', 'error' o 'insuficiente'.
+ * Reconstrucción completa para un formulario. Nunca lanza: devuelve estado 'ok', 'error', 'insuficiente',
+ * 'imposible' o 'vacio' (formulario sin evidencia).
  */
 export function analizar(f) {
   try {
+    const vacio = (k) => f[k] === null || f[k] === undefined || f[k] === '';
+    if (CAMPOS.filter((k) => !k.startsWith('vDecl')).every(vacio)) {
+      return { estado: 'vacio', mensaje: 'Ingrese la evidencia de su caso para empezar la reconstrucción.' };
+    }
     validarFormulario(f);
     const e = formularioAEscenario(f);
     if (e.dPostA === 0 && e.dPostB === 0) {

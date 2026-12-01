@@ -1,6 +1,6 @@
 <script>
   import { onMount, untrack } from 'svelte';
-  import { estado, reproductor } from './lib/estado.svelte.js';
+  import { estado, reproductor, CASOS } from './lib/estado.svelte.js';
   import Formulario from './components/Formulario.svelte';
   import Dictamen from './components/Dictamen.svelte';
   import Contraste from './components/Contraste.svelte';
@@ -82,7 +82,7 @@
   </div>
   <div class="expediente">
     Informe de peritaje
-    <b>{estado.caso === 'prueba' ? CASO_PRUEBA.nombre : 'Ejemplo del Avance 2'}{estado.modificado ? ' (modificado)' : ''}</b>
+    <b>{CASOS[estado.caso].nombre}{estado.caso === 'prueba' && estado.modificado ? ' (modificado)' : ''}</b>
   </div>
   <button class="imprimir" onclick={() => window.print()}>Imprimir informe</button>
 </header>
@@ -93,7 +93,7 @@
   <div class="contenido">
     {#if a.estado !== 'ok'}
       <section class="plano aviso">
-        <h2>{a.estado === 'insuficiente' ? 'Datos insuficientes' : a.estado === 'imposible' ? 'Estos datos no describen un choque posible' : 'Revise la evidencia'}</h2>
+        <h2>{a.estado === 'vacio' ? 'Su propio caso' : a.estado === 'insuficiente' ? 'Datos insuficientes' : a.estado === 'imposible' ? 'Estos datos no describen un choque posible' : 'Revise la evidencia'}</h2>
         <p>{a.mensaje}</p>
         {#if a.estado === 'imposible'}
           <p class="sug-aviso">

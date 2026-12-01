@@ -16,14 +16,19 @@
   </header>
 
   <div class="casos" role="group" aria-label="Caso cargado">
-    <button class:on={estado.caso === 'prueba'} onclick={() => estado.cargar('prueba')}>
-      <b>Caso de prueba</b><small>con respuesta conocida</small>
-    </button>
-    <button class:on={estado.caso === 'ejemplo'} onclick={() => estado.cargar('ejemplo')}>
-      <b>Ejemplo Avance 2</b><small>sin respuesta</small>
-    </button>
+    {#each Object.entries(CASOS) as [clave, c]}
+      <button class:on={estado.caso === clave} aria-pressed={estado.caso === clave} onclick={() => estado.cargar(clave)}>
+        <b>{c.nombre}</b><small>{c.subtitulo}</small>
+      </button>
+    {/each}
   </div>
-  <p class="desc">{caso.descripcion}{#if estado.modificado} <button class="reset" onclick={() => estado.cargar(estado.caso)}>Restablecer el caso</button>{/if}</p>
+  <p class="desc">{caso.descripcion}{#if estado.caso === 'prueba' && estado.modificado} <button class="reset" onclick={() => estado.cargar('prueba')}>Restablecer el caso</button>{/if}</p>
+  {#if estado.caso === 'propio'}
+    <div class="acciones">
+      <button class="quitar" onclick={() => estado.usarEjemploComoBase()}>Partir de datos de ejemplo</button>
+      <button class="quitar" onclick={() => estado.borrarPropio()}>Borrar todo</button>
+    </div>
+  {/if}
 
   <fieldset class="veh a">
     <legend><span class="id">A</span>Vehículo A <small>avanza hacia +X</small></legend>
@@ -86,6 +91,7 @@
   .casos button small { color: var(--tinta-2); font-size: 12px; }
   .casos button.on { background: var(--tinta); color: var(--papel); }
   .casos button.on small { color: #aebbb4; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -6px; }
   .desc { margin: 0; font: 400 14px/1.55 var(--f-texto); color: var(--tinta-2); }
   .reset { margin-left: .5em; background: none; border: 0; color: var(--B); cursor: pointer; font: 600 13px var(--f-ui); padding: 0; text-decoration: underline; }
   fieldset { border: 0; border-top: 1px solid var(--regla); margin: 0; padding: 12px 0 0 12px; display: grid; gap: 12px; min-width: 0; position: relative; }
