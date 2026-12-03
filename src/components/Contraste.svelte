@@ -1,6 +1,7 @@
 <script>
   // Contraste entre lo que dice cada conductor y lo que dice el pavimento.
   import { fraseDeclaracion, num } from '../physics/informe.js';
+  import Desplegable from './Desplegable.svelte';
   let { a } = $props();
   const c = $derived(a.cmp);
   const titulo = $derived.by(() => {
@@ -19,8 +20,7 @@
 
 {#if c}
   <div class="contraste" class:ok={c.coincide}>
-    <h3>¿Quién tiene la razón?</h3>
-    <p class="veredicto">{titulo}</p>
+    <Desplegable titulo="¿Quién tiene la razón?" resumen={titulo} nivel="simple">
     <div class="filas">
       {#each ['A', 'B'] as id}
         <div class="fila" class:bien={c[id].veredicto === 'compatible'}>
@@ -33,15 +33,13 @@
         </div>
       {/each}
     </div>
-    <p class="nota">Cada conductor declara la rapidez con que empezó a frenar. Se simuló esa versión con las mismas marcas, la misma fricción y el mismo tipo de choque deducido de la evidencia, y se comparó dónde terminarían los vehículos.</p>
+    </Desplegable>
   </div>
 {/if}
 
 <style>
   .contraste { display: grid; gap: 6px; padding: 18px 20px; border: 1px solid var(--tinta); border-left: 6px solid var(--bad); background: var(--hoja); }
   .contraste.ok { border-left-color: var(--ok); }
-  h3 { margin: 0; font: 800 15px var(--f-ui); font-stretch: 80%; color: var(--tinta-2); }
-  .veredicto { margin: 0 0 6px; font: 600 24px/1.25 var(--f-texto); }
   .filas { display: grid; }
   .fila { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: start; padding: 11px 0; border-top: 1px solid var(--rejilla); }
   .id { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 3px; color: #fff; font: 800 14px var(--f-ui); }
@@ -50,5 +48,4 @@
   .txt .alerta { margin-top: 4px; color: var(--bad); font-weight: 600; }
   .est { font: 800 14px var(--f-ui); color: var(--bad); white-space: nowrap; }
   .bien .est { color: var(--ok); }
-  .nota { margin: 4px 0 0; font: 400 14px/1.55 var(--f-texto); color: var(--tinta-2); max-width: 78ch; }
 </style>

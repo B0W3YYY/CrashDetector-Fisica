@@ -67,7 +67,6 @@ h1, h2, h3, h4, figcaption, legend, .t, .clase { word-spacing: .16em; }
 .aviso h2 { margin: 0 0 6px; font: 800 24px var(--f-ui); font-stretch: 75%; color: var(--bad); } .aviso p { margin: 0; }
 
 .conocida { display: grid; gap: 8px; padding: 16px 18px; background: var(--hoja); border-left: 6px solid var(--evidencia); }
-.conocida h3 { margin: 0; font: 700 18px var(--f-ui); font-stretch: 80%; }
 .conocida p { margin: 0; font: 400 14px/1.6 var(--f-texto); color: var(--tinta-2); }
 .rejilla-conocida { display: grid; gap: 6px; margin-top: 4px; }
 .rejilla-conocida > div { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: baseline; font-size: 14px; color: var(--tinta-2); }
@@ -99,7 +98,9 @@ h1, h2, h3, h4, figcaption, legend, .t, .clase { word-spacing: .16em; }
   background: conic-gradient(var(--tinta) 0 25%, #fff 0 50%, var(--tinta) 0 75%, #fff 0); }
 .escala-nota { margin-top: 6px; font-size: 13.5px; }
 
-.rejilla-graf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.lista-detalles { display: grid; border: 1px solid var(--tinta); background: var(--hoja); }
+.lista-detalles > * + * { border-top: 1px solid var(--rejilla); }
+.rejilla-graf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .rejilla-graf > :last-child { grid-column: 1 / -1; }
 
 .pie { color: var(--tinta-2); font: 400 14px/1.65 var(--f-texto); border-top: 4px solid var(--tinta); padding-top: 14px; max-width: 80ch; }
@@ -109,11 +110,13 @@ h1, h2, h3, h4, figcaption, legend, .t, .clase { word-spacing: .16em; }
   .layout { grid-template-columns: 1fr; }
   .lateral { position: static; max-height: none; overflow: visible; }
   .cabecera { position: static; flex-wrap: wrap; }
+  .layout { --alto-cab: 0px !important; } /* la cabecera ya no es fija: la barra se pega arriba */
 }
 @media (max-width: 860px) { .escenas, .rejilla-graf { grid-template-columns: 1fr; } .expediente, .marca p { display: none; } .lamina > h2 { font-size: 26px; } }
+p.calculando { margin: 0; font: italic 400 15px/1.5 var(--f-texto); color: var(--tinta-2); }
 @media print {
   body { background: #fff; }
-  .lateral, .imprimir, .modos, .controles, .capas { display: none !important; }
+  .lateral, .imprimir, .modos { display: none !important; }
   .cabecera { position: static; }
   .layout { display: block; padding: 0; }
 }

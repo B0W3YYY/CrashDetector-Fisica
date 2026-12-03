@@ -5,7 +5,7 @@
   import * as d3 from 'd3';
   import { num } from '../physics/informe.js';
 
-  let { titulo, ejeY, series, ev, decl = null, tImpacto, tIni, tMax, reproductor, nota = '', formato = (v) => num(v, 1), altura = 250 } = $props();
+  let { titulo, ejeY, series, ev, decl = null, tImpacto, tIni, tMax, reproductor, nota = '', mostrarTitulo = true, formato = (v) => num(v, 1), altura = 250 } = $props();
 
   const uid = Math.random().toString(36).slice(2, 8);
   let ancho = $state(560);
@@ -45,7 +45,7 @@
 </script>
 
 <figure class="grafica" bind:clientWidth={ancho}>
-  <figcaption>{titulo}</figcaption>
+  {#if mostrarTitulo}<figcaption>{titulo}</figcaption>{/if}
   <svg width={ancho} height={altura} role="img" aria-label={titulo}>
     <defs>
       <clipPath id="rev-{uid}"><rect x={M.l} y="0" width={anchoRevelado} height={altura} /></clipPath>

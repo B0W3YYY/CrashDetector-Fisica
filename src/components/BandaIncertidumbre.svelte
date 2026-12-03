@@ -4,7 +4,7 @@
   import * as d3 from 'd3';
   import { num } from '../physics/informe.js';
 
-  let { curva, e, inc, decl = null } = $props();
+  let { curva, e, inc, decl = null, mostrarTitulo = true } = $props();
 
   let modo = $state('v0'); // 'v0' | 'v'
   let ancho = $state(560);
@@ -49,7 +49,7 @@
 
 <figure class="banda" bind:clientWidth={ancho}>
   <div class="cab">
-    <figcaption>Banda de incertidumbre según el coeficiente de fricción μ</figcaption>
+    {#if mostrarTitulo}<figcaption>Banda de incertidumbre según el coeficiente de fricción μ</figcaption>{/if}
     <div class="seg" role="group" aria-label="Magnitud">
       <button class:on={modo === 'v0'} onclick={() => (modo = 'v0')}>Al iniciar el frenado (v₀)</button>
       <button class:on={modo === 'v'} onclick={() => (modo = 'v')}>En el impacto (v)</button>
@@ -109,9 +109,7 @@
   </svg>
 
   <p class="nota">
-    Cada curva muestra cuánto cambia la rapidez reconstruida al variar μ (v ∝ √μ). El rectángulo coloreado cruza el rango de μ
-    declarado con el rango de rapidez que resulta; la barra sobre el eje Y y sus números son los extremos de la banda. El punto blanco es el valor nominal.
-    {#if modo === 'v0'}Las líneas rojas son los límites legales.{#if decl}{' '}Las punteadas, lo que declararon los conductores.{/if}{/if}
+    El rectángulo es la banda de rapidez para el rango de μ.{#if modo === 'v0'} En rojo, los límites{#if decl}; punteado, lo declarado{/if}.{/if}
   </p>
 </figure>
 

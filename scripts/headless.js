@@ -4,8 +4,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import {
-  ESCENARIO_EJEMPLO, propagarIncertidumbre, simularHaciaAdelante, verificarReconstruccion,
+  ESCENARIO_EJEMPLO, propagarIncertidumbre, reconstruirConMu, simularHaciaAdelante, verificarReconstruccion,
 } from '../src/physics/crash.js';
+import { sensibilidadMedicion, bandaTotal, MARGENES_MEDICION } from '../src/physics/incertidumbre.js';
 
 const DT = 0.01; // s
 const salida = resolve(process.argv[2] ?? 'output/simulacion.csv');
@@ -49,6 +50,11 @@ try {
   const p = (v) => `(${v[0].toFixed(1)}, ${v[1].toFixed(1)})`;
   console.log(`Momento total en el impacto: antes ${p(pAntes)} kg·m/s, después ${p(pDespues)} kg·m/s`);
   console.log(`Posiciones finales reproducen d_post: error A ${verif.errorFinalA.toExponential(1)} m, B ${verif.errorFinalB.toExponential(1)} m`);
+  const sens = sensibilidadMedicion(E, (e) => reconstruirConMu(e, n.mu));
+  const tot = bandaTotal(inc, sens), M = MARGENES_MEDICION;
+  console.log(`Incertidumbre de medición (±${M.masa * 100} % masa, ±${M.distancia} m, ±${(M.angulo * 180 / Math.PI).toFixed(0)}°, suma cuadrática):`
+    + ` A ±${f(sens.rss.A)} km/h, B ±${f(sens.rss.B)} km/h`);
+  console.log(`Banda total (μ + medición): A ${f(tot.A.min)}–${f(tot.A.max)} km/h; B ${f(tot.B.min)}–${f(tot.B.max)} km/h`);
   console.log(`CSV: ${salida} (${sim.muestras.length} filas)`);
 } catch (err) {
   console.error('Error:', err.message);

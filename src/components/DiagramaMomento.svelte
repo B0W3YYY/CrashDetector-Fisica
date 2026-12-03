@@ -127,9 +127,7 @@
     </table>
   </div>
   <p class="nota">
-    Unidades: kg·m/s. Se suman <b>punta con cola</b>: p<sub>B</sub> parte de la punta de p<sub>A</sub>, y la flecha blanca es Σp.
-    El segmento blanco tenue del panel derecho es Σp de antes: llega exactamente a la punta de Σp′, es decir, el momento se conserva en ambos ejes.
-    Ambos paneles tienen la misma escala en X y en Y.
+    En kg·m/s. La flecha blanca es la suma; es igual antes y después del choque.
   </p>
 </figure>
 

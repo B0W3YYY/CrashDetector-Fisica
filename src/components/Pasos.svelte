@@ -6,7 +6,7 @@
 <ol class="pasos">
   {#each pasos as p, i}
     <li>
-      <details open={i < 2}>
+      <details>
         <summary><span class="n">{i + 1}</span><span class="t">{p.titulo}</span><span class="fl" aria-hidden="true">▾</span></summary>
         <p class="exp">{p.explicacion}</p>
         <div class="lineas">

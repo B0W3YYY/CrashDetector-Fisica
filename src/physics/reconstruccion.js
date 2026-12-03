@@ -5,6 +5,7 @@ import { G, propagarIncertidumbre } from './crash.js';
 import { aproximacion } from './declaracion.js';
 import { refinar, impactoRigido, deslizar, inercia, solapamientoPosterior } from './rigido.js';
 import { verificarSinTraspaso, penetracion, rectangulo } from './geometria.js';
+import { sensibilidadMedicion, bandaTotal, MARGENES_MEDICION } from './incertidumbre.js';
 
 const CAMPOS_BANDA = ['v0A', 'v0B', 'vA', 'vB', 'uA', 'uB'];
 
@@ -42,6 +43,24 @@ export function reconstruirConBanda(e, g = G) {
     min[k] = Math.min(...vs); max[k] = Math.max(...vs);
   }
   return { ref: nominal, inc: { nominal, min, max, referencia: 'rigido', bandaCompleta: validos.length === 1 + extremos.length } };
+}
+
+/**
+ * Incertidumbre de las mediciones con el modelo rígido, a μ nominal. Cada perturbación se reconstruye con el
+ * mismo punto de golpe que la nominal (como los extremos de μ); si con ese golpe ya no hay choque posible,
+ * se busca otro. Devuelve la sensibilidad por medición y la banda total (μ + mediciones).
+ * @param {object} e escenario
+ * @param {object} inc banda de μ de reconstruirConBanda (referencia 'rigido')
+ */
+export function incertidumbreMedicionRigida(e, inc, margenes = MARGENES_MEDICION, g = G) {
+  const mu = inc.nominal.mu, forzado = inc.nominal.contacto?.parametros ?? null;
+  const reconstruir = (ep) => {
+    let r = forzado ? refinar(ep, mu, g, forzado) : null;
+    if (!r || !r.factible) r = refinar(ep, mu, g);
+    return r.factible ? r : null;
+  };
+  const sens = sensibilidadMedicion(e, reconstruir, margenes);
+  return { ...sens, total: bandaTotal(inc, sens) };
 }
 
 /** Curva rapidez–μ con el modelo rígido (pocos puntos: es una función suave, v ∝ √μ). */

@@ -1,9 +1,9 @@
 // Capa de aplicación: convierte el formulario (unidades de escena) en una reconstrucción completa.
 // No contiene fórmulas físicas: orquesta src/physics/*.
-import { validarEscenario, reconstruirConMu } from '../physics/crash.js';
+import { validarEscenario, reconstruirConMu, compararConLimite } from '../physics/crash.js';
 import { compararDeclaracion } from '../physics/declaracion.js';
 import { dictamen, construirPasosRigidos, evaluarCalidadRigida, orientacionFinal, num } from '../physics/informe.js';
-import { reconstruirTodo } from '../physics/reconstruccion.js';
+import { reconstruirTodo, incertidumbreMedicionRigida } from '../physics/reconstruccion.js';
 
 const DEG = Math.PI / 180;
 
@@ -131,6 +131,27 @@ function diagnosticar(e, rec) {
     lineas: ['La fuerza de contacto pasa por los dos centros de masa, así que ningún vehículo gira por el impacto, y los cuerpos se separan sin traspasarse.'],
     revisar: null,
   };
+}
+
+/**
+ * Incertidumbre de masas, distancias y ángulos (solo si hay un choque rígido válido). Para cada vehículo
+ * informa la banda total y si el veredicto frente al límite se mantiene al sumar los errores de medición.
+ * Es un cálculo lento (16 reconstrucciones con giro): la interfaz lo pide en segundo plano, no en `analizar`.
+ * @param {ReturnType<typeof analizar>} a análisis con estado 'ok'
+ */
+export function medirIncertidumbre(a) {
+  if (a.estado !== 'ok') return null;
+  const { e, rec, inc, dict } = a;
+  if (!rec.factible || !rec.valido || inc.referencia !== 'rigido') return null;
+  try {
+    const m = incertidumbreMedicionRigida(e, inc);
+    const vehiculos = dict.map((d) => {
+      const t = m.total[d.id];
+      const veredicto = compararConLimite(t.min, t.max, e[`vLim${d.id}`]);
+      return { id: d.id, min: t.min * 3.6, max: t.max * 3.6, veredicto, seMantiene: veredicto === d.veredicto, veredictoMu: d.veredicto };
+    });
+    return { ...m, vehiculos };
+  } catch { return null; }
 }
 
 /**

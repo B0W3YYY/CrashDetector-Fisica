@@ -44,6 +44,54 @@
   let marcasHasta = 0;
   let textoCache = {};
 
+  // Zoom propio de cada escena (independiente de la otra). Con zoom se vuelve a dibujar el plano a la nueva
+  // escala, así las líneas quedan nítidas, los rótulos conservan su tamaño y los ejes en metros siguen siendo válidos.
+  const ZOOM_MAX = 8;
+  let zoom = $state(1);
+  let centro = { x: 0, y: 0 }; // m: punto del mundo en el centro del plano
+  let arrastre = $state(null);
+  let redibujo = 0;
+  const pedirRedibujo = () => {
+    if (redibujo) return;
+    redibujo = requestAnimationFrame(() => { redibujo = 0; disponer(); });
+  };
+  const limitarCentro = () => {
+    const m = extension * (1 - 1 / zoom);
+    centro.x = Math.min(Math.max(centro.x, -m), m); centro.y = Math.min(Math.max(centro.y, -m), m);
+  };
+  /** Cambia el zoom manteniendo fijo el punto de pantalla (sx, sy); por defecto, el centro del plano. */
+  function fijarZoom(nuevo, sx = geo.W / 2, sy = geo.H / 2) {
+    nuevo = Math.min(Math.max(nuevo, 1), ZOOM_MAX);
+    const ppm0 = geo.ppm, ppm1 = (geo.ppm / zoom) * nuevo;
+    const wx = (sx - geo.cx) / ppm0, wy = (geo.cy - sy) / ppm0; // punto del mundo bajo el cursor
+    centro.x = wx - (sx - geo.W / 2) / ppm1;
+    centro.y = wy + (sy - geo.H / 2) / ppm1;
+    zoom = nuevo;
+    if (zoom === 1) centro = { x: 0, y: 0 };
+    limitarCentro();
+    disponer();
+  }
+  const puntoLocal = (ev) => { const r = host.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+  function rueda(ev) {
+    if (!ev.ctrlKey) return; // sin Ctrl, la rueda sigue desplazando la página
+    ev.preventDefault();
+    const [x, y] = puntoLocal(ev);
+    fijarZoom(zoom * Math.exp(-ev.deltaY * 0.0025), x, y);
+  }
+  function inicioArrastre(ev) {
+    if (zoom === 1) return;
+    arrastre = { x: ev.clientX, y: ev.clientY, cx: centro.x, cy: centro.y };
+    host.setPointerCapture(ev.pointerId);
+  }
+  function moverArrastre(ev) {
+    if (!arrastre) return;
+    centro.x = arrastre.cx - (ev.clientX - arrastre.x) / geo.ppm;
+    centro.y = arrastre.cy + (ev.clientY - arrastre.y) / geo.ppm;
+    limitarCentro();
+    pedirRedibujo();
+  }
+  const finArrastre = () => { arrastre = null; };
+
   const dt0 = $derived(sim.muestras[1].t - sim.muestras[0].t);
   const idx = $derived(Math.min(Math.max(Math.round(reproductor.t / dt0), 0), sim.muestras.length - 1));
   const vA = $derived(sim.muestras[idx].vA * 3.6);
@@ -57,6 +105,18 @@
   const envuelve = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   // paso de la retícula y de los ejes según el nivel de la vista (igual en X y en Y)
   const pasoEje = (ext) => (ext <= 20 ? 5 : ext <= 40 ? 10 : 20);
+  /** Paso de la retícula para lo que se ve: con zoom, más fino (20, 10, 5, 2, 1 o 0,5 m). */
+  const pasoVisible = () => {
+    const base = pasoEje(extension);
+    if (zoom === 1) return base;
+    const semilado = extension / zoom;
+    return [20, 10, 5, 2, 1, 0.5].find((p) => p <= base && semilado / p >= 3) ?? 0.5;
+  };
+  /** Múltiplos del paso que caen dentro del plano visible: [xmín, xmáx, ymín, ymáx] en metros. */
+  const rangoVisible = (paso) => {
+    const f = (v) => Math.floor(v / paso) * paso, c = (v) => Math.ceil(v / paso) * paso;
+    return [f(-geo.cx / geo.ppm), c((geo.W - geo.cx) / geo.ppm), f((geo.cy - geo.H) / geo.ppm), c(geo.cy / geo.ppm)];
+  };
   const pseudo = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
 
   function cargarImagen(url) {
@@ -148,11 +208,10 @@
     g.fill({ color: 0xffffff, alpha: 0.8 });
 
     // retícula métrica: el mismo paso en X y en Y, alineado con los números de los ejes
-    const paso = pasoEje(extension);
-    const vis = Math.ceil(Math.max(W, H) / 2 / ppm / paso) * paso;
-    for (let v = -vis; v <= vis; v += paso) {
-      g.moveTo(cx + m(v), 0).lineTo(cx + m(v), H).moveTo(0, cy - m(v)).lineTo(W, cy - m(v));
-    }
+    const paso = pasoVisible();
+    const [x0, x1, y0, y1] = rangoVisible(paso);
+    for (let v = x0; v <= x1; v += paso) g.moveTo(cx + m(v), 0).lineTo(cx + m(v), H);
+    for (let v = y0; v <= y1; v += paso) g.moveTo(0, cy - m(v)).lineTo(W, cy - m(v));
     g.stroke({ width: 1, color: TINTA, alpha: 0.12 });
 
     // barra de escala (arriba a la derecha, lejos de los ejes)
@@ -160,7 +219,7 @@
     const bx = W - 14 - m(largoBarra), by = 30;
     g.moveTo(bx, by).lineTo(bx + m(largoBarra), by).moveTo(bx, by - 5).lineTo(bx, by + 5).moveTo(bx + m(largoBarra), by - 5).lineTo(bx + m(largoBarra), by + 5);
     g.stroke({ width: 2, color: TINTA, alpha: 0.9 });
-    fijarTexto(L.tEscala, 'escala', `${largoBarra} m`);
+    fijarTexto(L.tEscala, 'escala', `${num(largoBarra, largoBarra < 1 ? 1 : 0)} m`);
     L.tEscala.position.set(bx + m(largoBarra) / 2 - L.tEscala.width / 2, by - 22);
 
     // marcador 1: punto de contacto entre los vehículos
@@ -175,15 +234,15 @@
   function pintarEjes() {
     const g = L.ejes; g.clear();
     const { W, H, ppm } = geo;
-    const paso = pasoEje(extension);
-    const vmax = Math.ceil(Math.max(W, H) / 2 / ppm / paso) * paso;
+    const paso = pasoVisible();
+    const [x0, x1, y0, y1] = rangoVisible(paso);
     g.rect(0, H - BANDA_X, W, BANDA_X).fill({ color: 0xffffff, alpha: 0.86 });
     g.rect(0, 0, BANDA_Y, H - BANDA_X).fill({ color: 0xffffff, alpha: 0.86 });
     g.moveTo(BANDA_Y, 0).lineTo(BANDA_Y, H - BANDA_X).lineTo(W, H - BANDA_X);
     let ix = 0, iy = 0;
-    for (let v = -vmax; v <= vmax; v += paso) {
+    for (let v = Math.min(x0, y0); v <= Math.max(x1, y1); v += paso) {
       const [sx, sy] = w2s(v, v);
-      const rotulo = v < 0 ? `−${Math.abs(v)}` : String(v);
+      const r = num(Math.abs(v), paso < 1 ? 1 : 0), rotulo = v < -1e-9 ? `−${r}` : r;
       if (sx > BANDA_Y + 8 && sx < W - 12 && ix < L.ejeX.length) {
         g.moveTo(sx, H - BANDA_X).lineTo(sx, H - BANDA_X + 5);
         const t = L.ejeX[ix++]; fijarTexto(t, `ex${ix}`, rotulo); t.visible = true;
@@ -315,7 +374,9 @@
   function disponer() {
     if (!app || !L.fondo) return;
     const W = app.screen.width, H = app.screen.height;
-    geo = { W, H, cx: W / 2, cy: H / 2, ppm: ((Math.min(W, H) / 2) * 0.93) / extension };
+    if (zoom === 1) centro = { x: 0, y: 0 }; else limitarCentro();
+    const ppm = (((Math.min(W, H) / 2) * 0.93) / extension) * zoom;
+    geo = { W, H, cx: W / 2 - centro.x * ppm, cy: H / 2 + centro.y * ppm, ppm };
     textoCache = {};
     pintarFondo();
     pintarMarcasReferencia();
@@ -479,8 +540,11 @@
     L.capaEjes.visible = !capas.seguirCamara;
 
     L.tray.visible = capas.trayectoria;
-    L.marcas.visible = capas.huellas; L.marcasRef.visible = capas.huellas;
-    L.obj.visible = capas.contornos;
+    // Si en esta versión no hay choque, no se dibujan las huellas ni las posiciones finales del choque real:
+    // parecerían un choque que en esta versión no ocurre.
+    L.marcas.visible = capas.huellas; L.marcasRef.visible = capas.huellas && hayChoque;
+    L.obj.visible = capas.contornos && hayChoque;
+    if (L.tN2) L.tN2.visible = L.tN3.visible = L.obj.visible; // números de las tiendas 2 y 3 (van en otra capa)
     L.flechas.visible = capas.vectores;
 
     // vectores de velocidad
@@ -616,14 +680,24 @@
     </div>
   </figcaption>
 
-  <div class="lienzo" bind:this={host} aria-label="Plano de la intersección: {titulo}" role="img"></div>
+  <div class="marco">
+    <div class="lienzo" class:mano={zoom > 1} class:arrastrando={!!arrastre} bind:this={host} aria-label="Plano de la intersección: {titulo}" role="img"
+      onwheel={rueda} onpointerdown={inicioArrastre} onpointermove={moverArrastre} onpointerup={finArrastre} onpointercancel={finArrastre}></div>
+    {#if listo}
+      <div class="zoom" role="group" aria-label="Zoom del plano">
+        <button onclick={() => fijarZoom(zoom * 1.5)} disabled={zoom >= ZOOM_MAX} aria-label="Acercar">+</button>
+        <button onclick={() => fijarZoom(zoom / 1.5)} disabled={zoom <= 1} aria-label="Alejar">−</button>
+        {#if zoom > 1}<button class="ajustar" onclick={() => fijarZoom(1)}>Ajustar · {num(zoom, 1)}×</button>{/if}
+      </div>
+    {/if}
+  </div>
   {#if !listo}<div class="cargando">Preparando el plano…</div>{/if}
 
   <p class="pie-escena" class:alerta={pie?.alerta}>
     {#if pie}
       <b>{pie.negrita}</b>{pie.texto}
     {:else}
-      Los vehículos se tocan en el punto 1, giran si el golpe fue descentrado, y terminan sobre las posiciones medidas.
+      Chocan en el punto 1 y terminan en las posiciones medidas.
     {/if}
   </p>
 </figure>
@@ -640,7 +714,14 @@
   .v small { font-size: 12px; margin-left: 4px; }
   .v small.giro { color: var(--B); font-weight: 700; }
   .v em { font: 700 12px var(--f-ui); font-style: normal; color: var(--bad); margin-left: 4px; }
-  .lienzo { width: 100%; aspect-ratio: 1 / 1; border: 1px solid var(--tinta); background: #f1f4ef; overflow: hidden; }
+  .marco { position: relative; }
+  .lienzo { width: 100%; aspect-ratio: 1 / 1; border: 1px solid var(--tinta); background: #f1f4ef; overflow: hidden; touch-action: pan-y; }
+  .lienzo.mano { cursor: grab; touch-action: none; } .lienzo.arrastrando { cursor: grabbing; }
+  .zoom { position: absolute; top: 8px; left: 52px; display: flex; gap: 4px; }
+  .zoom button { min-width: 30px; height: 30px; padding: 0 8px; border: 1px solid var(--tinta); border-radius: 4px; background: #fff; color: var(--tinta); font: 700 16px var(--f-ui); cursor: pointer; }
+  .zoom button:disabled { opacity: 0.35; cursor: default; }
+  .zoom button.ajustar { font-size: 13px; }
+  @media print { .zoom { display: none; } }
   .pie-escena { margin: 0; min-height: 4.4em; font: 400 14px/1.45 var(--f-texto); color: var(--tinta-2); }
   .pie-escena b { color: var(--tinta); font-weight: 700; }
   .pie-escena.alerta b { color: var(--bad); }

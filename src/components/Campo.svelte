@@ -5,7 +5,12 @@
 </script>
 
 <div class="campo" class:error style:--c={color || 'var(--tinta)'}>
-  <label for={id}>{@html etiqueta}</label>
+  <div class="rot">
+    <label for={id}>{@html etiqueta}</label>
+    {#if ayuda}
+      <span class="info" tabindex="0" role="note" aria-label={ayuda}>i<span class="globo" aria-hidden="true">{ayuda}</span></span>
+    {/if}
+  </div>
   <div class="ctrl">
     <input {id} type="number" bind:value={valor} {min} {max} {step} inputmode="decimal" aria-invalid={error || undefined} {oninput} />
     {#if unidad}<em>{unidad}</em>{/if}
@@ -13,7 +18,6 @@
   {#if slider}
     <input class="desliza" type="range" bind:value={valor} {min} {max} {step} aria-label={etiqueta.replace(/<[^>]+>/g, '')} {oninput} />
   {/if}
-  {#if ayuda}<small>{ayuda}</small>{/if}
 </div>
 
 <style>
@@ -28,5 +32,9 @@
   .desliza { -webkit-appearance: none; appearance: none; width: 100%; height: 3px; background: var(--rejilla); outline: none; margin: 8px 0 4px; }
   .desliza::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 2px; background: var(--c); border: 2px solid var(--hoja); cursor: pointer; box-shadow: 0 0 0 1px var(--c); }
   .desliza::-moz-range-thumb { width: 11px; height: 11px; border-radius: 2px; background: var(--c); border: 2px solid var(--hoja); cursor: pointer; }
-  small { color: var(--tinta-2); font-size: 12px; }
+  .rot { display: flex; align-items: center; gap: 6px; position: relative; z-index: 6; }
+  .info { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--regla); color: var(--tinta-2); font: italic 700 10px var(--f-texto); cursor: help; }
+  .info:hover, .info:focus { border-color: var(--c); color: var(--c); outline: none; }
+  .globo { position: absolute; left: 0; top: calc(100% + 6px); z-index: 5; width: min(240px, 80vw); padding: 8px 10px; border-radius: 3px; background: var(--tinta); color: var(--papel); font: 400 13px/1.45 var(--f-texto); font-style: normal; box-shadow: 0 6px 16px rgba(22, 33, 43, 0.25); opacity: 0; transform: translateY(-3px); pointer-events: none; transition: opacity 0.15s ease, transform 0.15s ease; }
+  .info:hover .globo, .info:focus .globo { opacity: 1; transform: none; }
 </style>

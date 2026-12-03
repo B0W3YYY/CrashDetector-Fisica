@@ -19,7 +19,7 @@
     {#each c.checks as k}
       <li class:ok={k.ok}>
         <span class="ico" aria-hidden="true">{k.ok ? '✓' : '!'}</span>
-        <div><b>{k.titulo}</b><span class="valor">{k.valor}</span><p>{k.detalle}</p></div>
+        <div><b>{k.titulo}</b><span class="valor">{k.valor}</span>{#if !k.ok}<p>{k.detalle}</p>{/if}</div>
       </li>
     {/each}
   </ul>
